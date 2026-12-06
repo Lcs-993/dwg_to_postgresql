@@ -1,0 +1,16 @@
+# Exemplo de layers permitidas para extração
+# Formato: NOME_LAYER;ATTR_1;ATTR_2;...
+# Linhas iniciadas com # são comentários e serão ignoradas.
+
+ESTRUTURA;handle;color;elevation
+PILAR;handle;color;block_name
+VIGA;handle;color;elevation
+LAJE;handle;color
+REDE_ELETRICA;handle;color;elevation
+TERRACOS;handle;color;elevation
+TALHAO;handle;color;elevation
+LIMITE_EXTERNO;handle;color;elevation
+TALHOES;handle;color;elevation
+TALHOES;handle;color;elevation
+LIMITE_INTERNO;handle;color;elevation
+ORIENTACAO_CAMPO;handle;color;elevation
