@@ -10,7 +10,14 @@ REDE_ELETRICA;handle;color;elevation
 TERRACOS;handle;color;elevation
 TALHAO;handle;color;elevation
 LIMITE_EXTERNO;handle;color;elevation
+LIMITES_EXTERNOS;handle;color;elevation
+LIMITE EXTERNO;handle;color;elevation
+LIMITES EXTERNOS;handle;color;elevation
 TALHOES;handle;color;elevation
 TALHOES;handle;color;elevation
 LIMITE_INTERNO;handle;color;elevation
+PERIMETRO;handle;color;elevation
+PERÍMETRO;handle;color;elevation
+PERIMETROS;handle;color;elevation
+PERÍMETROS;handle;color;elevation
 ORIENTACAO_CAMPO;handle;color;elevation
