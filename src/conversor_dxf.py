@@ -4,6 +4,46 @@ import shutil
 from typing import Optional
 
 
+# Raiz da aplicação (pasta que contém src/, entrada/, ODA/ etc.)
+RAIZ_APLICACAO = Path(__file__).resolve().parent.parent
+
+
+def localizar_oda_converter(caminho_informado: str | Path) -> Optional[Path]:
+    """
+    Localiza o executável do ODA File Converter dentro da aplicação.
+
+    1. Usa o caminho informado, se ele existir. Caminhos relativos são
+       resolvidos a partir da raiz da aplicação.
+    2. Caso contrário, procura o executável nas pastas ODA/ do projeto
+       (instalação portátil mantida junto com a aplicação).
+
+    Retorna o caminho do executável ou None se não encontrar.
+    """
+    caminho = Path(caminho_informado)
+    if not caminho.is_absolute():
+        caminho = RAIZ_APLICACAO / caminho
+
+    if caminho.is_file():
+        return caminho
+
+    padroes = [
+        'ODA/ODAFileConverter.exe',
+        'ODA/ODAFileConverter*/ODAFileConverter.exe',
+        'ODAFileConverter.exe',
+        'ODAFileConverter*/ODAFileConverter.exe',
+    ]
+
+    candidatos: list[Path] = []
+    for padrao in padroes:
+        candidatos.extend(RAIZ_APLICACAO.glob(padrao))
+
+    if candidatos:
+        # Usa a versão mais recente encontrada
+        return sorted(candidatos)[-1]
+
+    return None
+
+
 def converter_dwg_para_dxf(
     caminho_dwg: str | Path,
     pasta_saida: str | Path,
@@ -19,12 +59,18 @@ def converter_dwg_para_dxf(
     4. Remove a pasta temporária de entrada.
 
     Retorna o caminho do DXF gerado ou None em caso de falha.
+    Lança RuntimeError com uma mensagem clara quando a conversão falha.
     """
     caminho_dwg = Path(caminho_dwg)
     pasta_saida = Path(pasta_saida)
     pasta_saida.mkdir(parents=True, exist_ok=True)
 
     nome_dxf = caminho_dwg.stem + '.dxf'
+    dxf_gerado = pasta_saida / nome_dxf
+
+    # Remove DXF de execuções anteriores para não confundir o resultado
+    dxf_gerado.unlink(missing_ok=True)
+
     pasta_entrada_temp = pasta_saida / '_entrada_temp'
     pasta_entrada_temp.mkdir(parents=True, exist_ok=True)
 
@@ -42,23 +88,22 @@ def converter_dwg_para_dxf(
             '0',          # sem auditoria
         ]
 
-        resultado = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=300,
-        )
-
-        if resultado.returncode != 0:
-            print(
-                f"Aviso: ODA converter retornou código {resultado.returncode} "
-                f"para {caminho_dwg.name}"
+        try:
+            resultado = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=300,
             )
-            if resultado.stderr:
-                print(resultado.stderr.strip())
+        except FileNotFoundError as e:
+            raise RuntimeError(
+                f"ODA File Converter não encontrado em: {oda_converter_path}"
+            ) from e
+        except subprocess.TimeoutExpired as e:
+            raise RuntimeError(
+                "ODA File Converter excedeu o tempo limite de 300s"
+            ) from e
 
-        # Procura o DXF gerado na pasta de saída
-        dxf_gerado = pasta_saida / nome_dxf
         if dxf_gerado.exists():
             return dxf_gerado
 
@@ -70,7 +115,15 @@ def converter_dwg_para_dxf(
             ):
                 return arquivo
 
-        return None
+        detalhe = ''
+        if resultado.returncode != 0:
+            saida = (resultado.stderr or resultado.stdout or '').strip()
+            detalhe = f" (código {resultado.returncode}"
+            if saida:
+                detalhe += f": {saida}"
+            detalhe += ')'
+
+        raise RuntimeError(f"ODA File Converter não gerou DXF{detalhe}")
 
     finally:
         # Remove pasta temporária de entrada

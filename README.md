@@ -45,6 +45,8 @@ pipeline_dwg_postgis/
 │   └── layers.txt           # Lista padrão de layers e atributos
 ├── entrada/
 │   └── *.dwg                # Arquivos de entrada (colocar aqui)
+├── ODA/                     # Instalação portátil do ODA File Converter
+├── instalador_oda/          # Instalador original do ODA (referência)
 ├── dxf_temp/                # Pasta temporária (criada e limpa automaticamente)
 ├── logs/
 │   └── processamento.csv    # Log de checkpoint (criado automaticamente)
@@ -56,7 +58,7 @@ pipeline_dwg_postgis/
 ## Pré-requisitos
 
 1. **PostgreSQL com PostGIS** já provisionado e acessível.
-2. **ODA File Converter** instalado e acessível via linha de comando (para conversão DWG → DXF).
+2. **ODA File Converter** mantido dentro da pasta da aplicação (instalação portátil em `ODA/`), sem depender de instalação em `C:\Program Files`.
 3. **Python 3.10+** com dependências listadas em `requirements.txt`.
 4. Pasta `entrada/` com os arquivos `.DWG` a serem processados.
 5. Arquivo `config/layers.txt` com as camadas permitidas.
@@ -76,6 +78,30 @@ pip install -r requirements.txt
 python src/main.py
 ```
 
+### Modos de execução
+
+O `executar.bat` exibe um menu com dois modos:
+
+| Opção | Modo | Comportamento |
+|-------|------|---------------|
+| `1` | Apenas novos/alterados (padrão) | Usa o checkpoint: pula arquivos já processados e sem alterações. |
+| `2` | Reprocessar todos | Ignora o checkpoint e converte novamente todos os DWGs da pasta `entrada/`. |
+| `0` | Sair | Encerra o script. |
+
+O mesmo controle existe na linha de comando:
+
+```bash
+python -m src.main                    # apenas novos/alterados
+python -m src.main --reprocessar      # todos (alias: --todos)
+python -m src.main --apenas-mudancas  # força o modo padrão
+```
+
+O modo usado aparece no cabeçalho do resumo final, junto com os totais da execução.
+
+> O ODA File Converter é procurado primeiro em `ODA_CONVERTER_PATH` (`.env`) e,
+> se o caminho não existir, automaticamente em `ODA/ODAFileConverter*/`.
+> Mantenha a instalação portátil dentro da pasta do projeto.
+
 O pipeline irá:
 1. Carregar `config/layers.txt`.
 2. Verificar o log de checkpoint (`logs/processamento.csv`).
@@ -88,6 +114,30 @@ O pipeline irá:
 
 ---
 
+## Atributos do shapefile
+
+Cada shapefile em `saida_shp/` (`pontos.shp`, `linhas.shp`, `poligonos.shp`) possui as colunas:
+
+| Campo | Conteúdo | Exemplo |
+|-------|----------|---------|
+| `source_fi` | Nome completo do arquivo DWG | `1021 - CHAPADÃO - RETIRO - PARTE I (...).dwg` |
+| `layer_nam` | Nome da camada | `REDE_ELETRICA` |
+| `elev` | Elevação da entidade | `0.0` |
+| `arq_layer` | Código do arquivo + layer | `1021_TALHOES` |
+
+> O limite de 10 caracteres do Shapefile vale para os **nomes dos campos**
+> (`source_fi`, `layer_nam`, `elev`, `arq_layer`). Os valores não são truncados.
+
+`arq_layer` corresponde à expressão QGIS
+`trim(string_to_array("source_fi", '-')[0]) || '_' || "layer_nam"`:
+pega o código antes do primeiro `-` e junta com a camada.
+
+> Shapefiles gerados por versões anteriores tinham `source_fi` e `layer_nam`
+> truncados em 10 caracteres. Rode o modo **Reprocessar todos** uma vez para
+> migrar os registros antigos.
+
+---
+
 ## Regras de negócio resumidas
 
 - Apenas layers listadas em `layers.txt` são processadas.
@@ -96,7 +146,7 @@ O pipeline irá:
 - Unidades: metros, escala 1:1.
 - SRID: SIRGAS2000-23S (EPSG: 31983).
 - Se um `source_file` já existir no banco, seus dados antigos são excluídos antes de inserir os novos (evita sobreposição).
-- Arquivos já processados e inalterados são pulados.
+- Arquivos já processados e inalterados são pulados (exceto no modo *Reprocessar todos*).
 - `DXF_TEMP` é excluído após a leitura.
 
 ---

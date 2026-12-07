@@ -42,7 +42,7 @@ if errorlevel 1 (
 :: Executa o pipeline
 echo [2/4] Iniciando processamento dos DWGs...
 echo.
-python -m src.main
+python -m src.main %*
 
 set codigo_saida=%errorlevel%
 
